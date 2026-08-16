@@ -1,0 +1,11 @@
+{
+  "name": "clemson3js",
+  "version": "1.0.0",
+  "description": "A Three.js model of the Clemson University campus.",
+  "type": "module",
+  "scripts": {
+    "start": "python3 -m http.server 5173",
+    "dev": "python3 -m http.server 5173"
+  },
+  "license": "MIT"
+}
