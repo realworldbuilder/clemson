@@ -1,13 +1,16 @@
-// Ground, lawns, walkways, roads and the reflection pond.
+// Ground, lawns, walkways, roads and the reflection pond — laid out on real
+// coordinates (see geo.js): +x = east, +z = south, origin = Tillman Hall.
 import * as THREE from 'three';
 import { tex, PALETTE } from './assets.js';
+import { GEO } from './geo.js';
+import { ROADS } from './geodata.js';
 
-/* Gentle rolling terrain. The whole developed campus — core, stadium and all
-   the outlying halls — is held dead flat so pavement and buildings sit true;
-   the Blue Ridge foothills only start beyond the built edge. */
+/* Gentle rolling terrain. The whole developed area — core, stadium, downtown
+   and the outlying halls — is held dead flat so pavement and buildings sit
+   true; the Blue Ridge foothills only start beyond the built edge. */
 export function heightAt(x, z) {
-  const d = Math.hypot(x, z + 120);
-  const flat = THREE.MathUtils.smoothstep(d, 840, 1600);      // 0 on campus, 1 far out
+  const d = Math.hypot(x + 170, z);
+  const flat = THREE.MathUtils.smoothstep(d, 1150, 1900);     // 0 in town, 1 far out
   if (flat <= 0) return 0;
   const h =
     Math.sin(x * 0.0031) * Math.cos(z * 0.0026) * 62 +
@@ -17,9 +20,10 @@ export function heightAt(x, z) {
 }
 
 export function makeGround(scene) {
-  const SIZE = 3600, SEG = 220;
+  const SIZE = 4200, SEG = 220;
   const geo = new THREE.PlaneGeometry(SIZE, SIZE, SEG, SEG);
   geo.rotateX(-Math.PI / 2);
+  geo.translate(-170, 0, 0);
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     pos.setY(i, heightAt(pos.getX(i), pos.getZ(i)));
@@ -73,29 +77,41 @@ export function ribbon(points, width, material, y = 0.08) {
 
 const V = (x, y) => new THREE.Vector2(x, y);
 
-/* Site plan. Shared with main.js so lamps, students and traffic follow the
-   same lines the pavement is drawn from. */
-export const ROAD_LOOP = [
-  [-360, 260], [-330, 90], [-250, -40], [-230, -160], [-100, -250], [100, -260],
-  [280, -220], [400, -70], [420, 170], [330, 330], [60, 390], [-180, 360], [-360, 260],
+/* --------------------------------------------------------------- site plan */
+/* Traffic loop hand-threaded along real streets: Highway 93 past the Esso
+   Club, Perimeter to Avenue of Champions, back on Fort Hill St and Calhoun. */
+export const TRAFFIC_LOOP = [
+  [76, -191], [-40, -253], [-266, -284], [-653, -304], [-828, -283], [-963, -242],
+  [-940, -60], [-921, 93], [-651, 64], [-545, 27], [-450, 20],
+  [-399, 154], [-122, 180], [-35, 159], [33, 164],
+  [35, 144], [59, 82], [97, 25], [85, -90], [76, -191],
 ];
-export const ROAD_SPUR = [[-230, -160], [-262, -280], [-256, -430], [-262, -560]];
 
+/* College Avenue, from the Highway 93 light up through downtown. */
+export const COLLEGE_SPUR = [[43, -212], [0, -344], [0, -383], [100, -620]];
+
+/* Sidewalk network, drawn between the real building positions. */
 export const WALKS = [
-  [[0, 30], [0, 210]],                                  // the Tillman axis
-  [[-120, 40], [120, 40]],                              // cross walk
-  [[-115, 205], [-40, 120], [40, 120], [118, 205]],     // Bowman diagonals
-  [[120, 40], [175, 20], [200, -30]],                   // to the library
-  [[-120, 40], [-180, 34], [-206, -6]],                 // to Sikes
-  [[0, 210], [0, 300], [132, 300]],                     // north to the halls
-  [[200, -30], [250, -6], [300, 6], [335, 60]],         // library to the pond
-  [[-206, -6], [-236, -110], [-252, -250]],             // out toward the stadium
-  [[-120, 40], [-150, 80], [-150, 116]],                // to the amphitheatre
+  [[8, -24], [60, -60], [150, -110]],                    // Bowman diagonal, east
+  [[8, -24], [40, -90], [30, -150]],                     // Bowman diagonal, north
+  [[6, 22], [60, 120], [100, 200], [106, 246]],          // Tillman -> library axis
+  [[80, 250], [76, 340], [95, 368]],                     // pond, west bank
+  [[132, 250], [136, 340], [120, 368]],                  // pond, east bank
+  [[40, 40], [140, 66], [204, 84]],                      // over to Sikes
+  [[-20, 60], [-80, 150], [-124, 214]],                  // down to Fort Hill
+  [[-40, 140], [-200, 142], [-350, 138], [-418, 128]],   // Fort Hill St to the stadium
+  [[10, -220], [4, -330], [8, -420], [30, -500]],        // College Ave sidewalk
+  [[140, 390], [300, 405], [455, 420]],                  // out to Hendrix
+  [[90, 100], [131, 185]],                               // amphitheater cut-through
 ];
 
 export function makeGrounds(scene, mats) {
   const group = new THREE.Group();
   group.name = 'grounds';
+
+  /* Anything tagged `stylized` is swapped out when the satellite imagery is
+     on — the real pavement is in the photo. */
+  const styled = m => { m.userData.stylized = true; return m; };
 
   const pathMat = new THREE.MeshStandardMaterial({ map: tex.concrete, roughness: .96 });
   const roadMat = new THREE.MeshStandardMaterial({ map: tex.asphalt, roughness: .98 });
@@ -104,24 +120,27 @@ export function makeGrounds(scene, mats) {
   });
   const plazaMat = new THREE.MeshStandardMaterial({ map: tex.stone, roughness: .9 });
 
-  // Bowman Field — the big lawn in front of Tillman, feathered at the edges.
-  const bowman = slab(250, 186, lawnMat, 0, 120, 0.05);
+  // Bowman Field — the big lawn northeast of Tillman, feathered at the edges.
+  const bowman = styled(slab(240, 165, lawnMat, GEO.bowman.x, GEO.bowman.z, 0.05));
   bowman.renderOrder = -1;
   group.add(bowman);
 
-  // Main quad plaza at the foot of the tower.
-  group.add(slab(120, 34, plazaMat, 0, 34, 0.07));
+  // Plaza at the foot of the tower, facing Bowman.
+  group.add(styled(slab(100, 30, plazaMat, 0, -32, 0.07)));
 
-  // Perimeter road loop.
-  group.add(ribbon(ROAD_LOOP.map(([x, z]) => V(x, z)), 16, roadMat, 0.05));
-  // Road out to the stadium.
-  group.add(ribbon(ROAD_SPUR.map(([x, z]) => V(x, z)), 16, roadMat, 0.05));
+  // Real street network, from OpenStreetMap centerlines. Segments are clipped
+  // where the flat town ends and the foothills begin (the ribbons are flat).
+  ROADS.forEach(({ pts }) => {
+    const flat = pts.filter(([x, z]) => Math.hypot(x + 170, z) < 1100);
+    if (flat.length < 2) return;
+    group.add(styled(ribbon(flat.map(([x, z]) => V(x, z)), 11, roadMat, 0.05)));
+  });
 
-  // Sidewalk network through the core.
-  WALKS.forEach(w => group.add(ribbon(w.map(([x, z]) => V(x, z)), 7, pathMat, 0.09)));
+  // Sidewalks through the core.
+  WALKS.forEach(w => group.add(styled(ribbon(w.map(([x, z]) => V(x, z)), 6, pathMat, 0.09))));
 
-  // Reflection Pond, on the terrace between the library and the lawn.
-  const PX = 240, PZ = 40, PW = 150, PD = 74;
+  // Reflection Pond, running north from Cooper Library toward campus.
+  const PX = GEO.pond.x, PZ = GEO.pond.z, PW = 46, PD = 104;
   const stoneMat = new THREE.MeshStandardMaterial({ map: tex.stone, roughness: .88 });
 
   const basin = new THREE.Mesh(
@@ -137,7 +156,7 @@ export function makeGrounds(scene, mats) {
   group.add(pond);
 
   // stone rim: four coping walls, not a solid slab over the water
-  const rim = 4.5, rimH = 1.4;
+  const rim = 4, rimH = 1.4;
   [[PW + rim * 2, rim, 0, PD / 2 + rim / 2], [PW + rim * 2, rim, 0, -(PD / 2 + rim / 2)],
    [rim, PD, PW / 2 + rim / 2, 0], [rim, PD, -(PW / 2 + rim / 2), 0]].forEach(([w, d, dx, dz]) => {
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, rimH, d), stoneMat);
@@ -146,15 +165,15 @@ export function makeGrounds(scene, mats) {
     group.add(m);
   });
   // paved terrace surrounding it
-  group.add(slab(PW + 40, PD + 34, stoneMat, PX, PZ, 0.04));
+  group.add(styled(slab(PW + 36, PD + 30, stoneMat, PX, PZ, 0.04)));
 
   // Paw print stamped into the plaza.
   const paw = new THREE.Mesh(
-    new THREE.PlaneGeometry(26, 26),
+    new THREE.PlaneGeometry(24, 24),
     new THREE.MeshStandardMaterial({ map: tex.paw, transparent: true, roughness: .8 })
   );
   paw.rotation.x = -Math.PI / 2;
-  paw.position.set(0, 0.12, 34);
+  paw.position.set(0, 0.24, -32);      // above the satellite tile plane
   group.add(paw);
 
   scene.add(group);

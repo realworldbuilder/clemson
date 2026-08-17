@@ -39,7 +39,7 @@ Then open <http://localhost:5173>.
 - **Orbit** (default): drag to rotate, scroll to zoom, click a landmark to fly to it
 - **Walk**: pointer-lock first person — `W A S D`, `Shift` to sprint, `Space`/`C` for up and down, `Esc` to release. Buildings are solid below roof height; fly over one and you pass clean above it.
 - **Time of day**: a full 24-hour lighting model — sun arc, sky gradient, a drifting FBM cloud deck that colours with the light, stars, window lights, lamp pools and stadium floods, all keyed off the clock. **Auto Sky** cycles it.
-- **Run Down The Hill** (or press `H`): the twelve-second version of the entrance — rock, hill, field, balloons
+- **Run Down The Hill** (or press `H`): a 22-second cinematic — letterboxed flyover of Death Valley, close-up on Howard's Rock, cannon fire, and a 24-man squad pouring past the rock and down the bank into the balloon release, with the camera dropping in beside them. Click or `Esc` to skip.
 - **Crowd Wave** (or press `B` for balloons only)
 
 ## Performance
@@ -78,8 +78,8 @@ Pull requests welcome — this is meant to be picked apart. Some obvious gaps:
   couple of dozen.
 - **Better trees.** They're icosahedron blobs and cones. Instanced billboards or
   proper LODs would let the count go up an order of magnitude.
-- **The Hill** is a heightfield with a runway painted on it. It deserves the real
-  gate, the tunnel and the fence.
+- **The Hill** now has its gate, rails, bank fans and cannon — but it deserves
+  the tunnel under the east stands, real signage, and a marching band.
 - **Sound** — the carillon, the cannon, "Tiger Rag".
 - **Mobile** — touch works via OrbitControls but nothing is tuned for it, and the
   crowd count should scale down.

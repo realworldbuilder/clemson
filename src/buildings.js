@@ -532,6 +532,174 @@ export function genericHall(mats, w, d, floors, opts = {}) {
 }
 
 
+/* ------------------------------------------------- downtown & gameday bars */
+
+/** Sign that glows after dark: canvas text on a board, emissive-driven. */
+function litSign(text, w, h, { color = '#F66733', bg = '#141216' } = {}) {
+  const t = new THREE.CanvasTexture(textTexture(text, { w: 1024, h: 256, color, bg }));
+  t.colorSpace = THREE.SRGBColorSpace;
+  const mat = new THREE.MeshStandardMaterial({
+    map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 0, roughness: .55,
+  });
+  mat.userData.lit = true;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+  m.castShadow = false;
+  return m;
+}
+
+/* Tiger Town Tavern — the College Avenue institution. Two floors of brick,
+   black sign band, orange awning. Built facing +z; rotate into the street. */
+export function tigerTownTavern(mats) {
+  const G = new THREE.Group();
+  G.userData.landmark = 'tigertown';
+  const W = 20, D = 16, H = 10;
+
+  G.add(box(W, H, D, mats.brick));
+  G.add(box(W + 0.8, 1.2, D + 0.8, mats.trim, 0, H, 0));            // parapet cap
+  G.add(box(W, 1.8, 0.6, mats.brick, 0, H + 0.6, D / 2 - 0.3));     // front parapet step
+
+  // upstairs windows (the pool-hall floor)
+  const up = windowWall(W * 0.8, 3.2, 5, 1, mats);
+  up.position.set(0, 7, D / 2 + 0.12);
+  G.add(up);
+
+  // storefront: dark glass, orange door
+  const store = new THREE.MeshStandardMaterial({ color: 0x14181d, roughness: .25, metalness: .5 });
+  G.add(box(W - 3, 3.4, 0.35, store, 0, 0.4, D / 2 + 0.1));
+  G.add(box(2.2, 3.6, 0.45, new THREE.MeshStandardMaterial({ color: PALETTE.orange, roughness: .6 }),
+    -W / 2 + 3.4, 0, D / 2 + 0.18));
+
+  // sign band
+  const sign = litSign('TIGER TOWN TAVERN', 15, 2.4);
+  sign.position.set(0, 5.4, D / 2 + 0.22);
+  G.add(sign);
+
+  // canvas awning over the sidewalk
+  const awn = new THREE.Mesh(
+    new THREE.BoxGeometry(W - 2.4, 0.18, 2.6),
+    new THREE.MeshStandardMaterial({ color: PALETTE.orange, roughness: .85 })
+  );
+  awn.position.set(0, 4.1, D / 2 + 1.4);
+  awn.rotation.x = 0.25;
+  awn.castShadow = true;
+  G.add(awn);
+
+  // rooftop clutter
+  G.add(box(3, 1.6, 2.4, mats.metal, W / 4, H + 0.2, -2));
+  return G;
+}
+
+/* The Esso Club — the 1930s filling station turned gameday bar across from
+   Death Valley. White clapboard, red trim, round ESSO sign on a pole. */
+export function essoClub(mats) {
+  const G = new THREE.Group();
+  G.userData.landmark = 'esso';
+  const white = new THREE.MeshStandardMaterial({ color: 0xF4F1E8, roughness: .85 });
+  const red = new THREE.MeshStandardMaterial({ color: 0xC7382E, roughness: .7 });
+  const W = 18, D = 12, H = 4.6;
+
+  G.add(box(W, H, D, white));
+  G.add(box(W + 0.6, 0.7, D + 0.6, red, 0, H, 0));                  // red fascia
+  const roof = gableRoof(W + 2, D + 2, 3.2, mats.roofRed);
+  roof.position.y = H + 0.7;
+  G.add(roof);
+
+  // porch across the front
+  G.add(box(W, 0.5, 4.5, mats.concrete, 0, -0.5, D / 2 + 2.2));
+  G.add(box(W + 1, 0.3, 5, red, 0, H - 0.3, D / 2 + 2.4));          // porch roof
+  for (let i = 0; i < 5; i++) {
+    G.add(box(0.35, H, 0.35, white, -W / 2 + 1 + i * (W - 2) / 4, 0, D / 2 + 4));
+  }
+  // windows + door
+  const store = new THREE.MeshStandardMaterial({ color: 0x1a222b, roughness: .3, metalness: .4 });
+  [-5.5, 5.5].forEach(x => G.add(box(3.6, 2.4, 0.3, store, x, 1.1, D / 2 + 0.1)));
+  G.add(box(2, 3.2, 0.3, red, 0, 0, D / 2 + 0.12));
+
+  const marquee = litSign('THE ESSO CLUB', 10, 1.7, { color: '#F4F1E8', bg: '#C7382E' });
+  marquee.position.set(0, H + 2.6, D / 2 + 1.35);
+  G.add(marquee);
+
+  // the round ESSO sign on its pole
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const g2 = c.getContext('2d');
+  g2.fillStyle = '#f2efe6'; g2.beginPath(); g2.arc(128, 128, 124, 0, 7); g2.fill();
+  g2.lineWidth = 14; g2.strokeStyle = '#1b3f8f';
+  g2.beginPath(); g2.arc(128, 128, 112, 0, 7); g2.stroke();
+  g2.fillStyle = '#C7382E'; g2.font = '800 92px Helvetica,Arial,sans-serif';
+  g2.textAlign = 'center'; g2.textBaseline = 'middle';
+  g2.fillText('ESSO', 128, 134);
+  const discTex = new THREE.CanvasTexture(c);
+  discTex.colorSpace = THREE.SRGBColorSpace;
+  const discMat = new THREE.MeshStandardMaterial({
+    map: discTex, emissiveMap: discTex, emissive: 0xffffff, emissiveIntensity: 0,
+    roughness: .5, side: THREE.DoubleSide,
+  });
+  discMat.userData.lit = true;
+  const pole = box(0.4, 11, 0.4, mats.metal, W / 2 + 5, 0, D / 2 + 3);
+  G.add(pole);
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(2.6, 36), discMat);
+  disc.position.set(W / 2 + 5, 8.6, D / 2 + 3);
+  G.add(disc);
+
+  // a vintage pump and picnic tables out front
+  const pump = new THREE.Group();
+  pump.add(box(1.1, 2.6, 0.9, red, 0, 0, 0));
+  pump.add(box(1.3, 0.4, 1.1, white, 0, 2.6, 0));
+  pump.position.set(W / 2 + 1.5, 0, D / 2 + 5.5);
+  G.add(pump);
+  const wood = new THREE.MeshStandardMaterial({ color: 0x7a5a38, roughness: .95 });
+  [[-6, 8.5], [1, 9.5]].forEach(([x, z]) => {
+    G.add(box(4, 0.25, 1.6, wood, x, 0.9, z));
+    [-1, 1].forEach(s => G.add(box(4, 0.2, 0.7, wood, x, 0.45, z + s * 1.4)));
+  });
+  return G;
+}
+
+/* A row of College Avenue storefronts: varied heights, awnings, lit signs. */
+const SHOP_NAMES = [
+  "JUDGE KELLER'S", 'SPILL THE BEANS', 'TIGER SPORTSWEAR', 'CAMPUS BOOKS',
+  'SLOAN ST. DINER', 'THE STUDY HALL', 'ORANGE OUTFITTERS', 'BARBER SHOP',
+];
+let shopCursor = 0;
+export function storefrontRow(mats, shops = 4) {
+  const G = new THREE.Group();
+  const D = 14;
+  let x = 0;
+  const widths = [];
+  for (let i = 0; i < shops; i++) widths.push(9 + Math.random() * 5);
+  const total = widths.reduce((a, b) => a + b, 0);
+  x = -total / 2;
+  widths.forEach((w, i) => {
+    const cx = x + w / 2; x += w;
+    const floors = 2 + (Math.random() < 0.35 ? 1 : 0);
+    const H = floors * 4 + 1.5;
+    const bodyMat = tinted(Math.random() < .5 ? mats.brick : mats.brickPale,
+      BRICK_TINTS[(Math.random() * BRICK_TINTS.length) | 0]);
+    G.add(box(w - 0.35, H, D, bodyMat, cx, 0, 0));
+    G.add(box(w - 0.1, 0.9, D + 0.4, mats.trim, cx, H, 0));         // parapet
+    // upper windows
+    const up = windowWall(w * 0.7, H - 6, 2, floors - 1, mats);
+    up.position.set(cx, (H + 4) / 2 + 0.6, D / 2 + 0.1);
+    G.add(up);
+    // storefront glass
+    const store = new THREE.MeshStandardMaterial({ color: 0x171c22, roughness: .3, metalness: .45 });
+    G.add(box(w - 2.2, 3, 0.3, store, cx, 0.3, D / 2 + 0.08));
+    // sign + awning
+    const sign = litSign(SHOP_NAMES[shopCursor++ % SHOP_NAMES.length], w - 2.6, 1.5);
+    sign.position.set(cx, 4.2, D / 2 + 0.18);
+    G.add(sign);
+    const awn = new THREE.Mesh(new THREE.BoxGeometry(w - 2.2, 0.14, 2),
+      new THREE.MeshStandardMaterial({
+        color: i % 2 ? PALETTE.orange : PALETTE.regalia, roughness: .85,
+      }));
+    awn.position.set(cx, 3.4, D / 2 + 1);
+    awn.rotation.x = 0.22;
+    awn.castShadow = true;
+    G.add(awn);
+  });
+  return G;
+}
+
 /* -------------------------------------------------------------- batching */
 /* A building is dozens of little boxes. Merge everything static that shares a
    material into one mesh per material, which cuts draw calls by ~4x. Anything

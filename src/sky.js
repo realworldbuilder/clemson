@@ -123,10 +123,10 @@ export class Sky {
     this.sun = new THREE.DirectionalLight(0xffffff, 2);
     this.sun.castShadow = true;
     const s = this.sun.shadow;
-    s.mapSize.set(2048, 2048);
-    s.camera.near = 20; s.camera.far = 1600;
-    s.camera.left = -420; s.camera.right = 420;
-    s.camera.top = 420; s.camera.bottom = -420;
+    s.mapSize.set(4096, 4096);
+    s.camera.near = 20; s.camera.far = 2400;
+    s.camera.left = -820; s.camera.right = 820;
+    s.camera.top = 820; s.camera.bottom = -820;
     s.bias = -0.0007; s.normalBias = 0.9;
     scene.add(this.sun, this.sun.target);
 
@@ -172,8 +172,8 @@ export class Sky {
 
     // At night the key light becomes a cool moon coming from the opposite side.
     const lightDir = dir.y > 0.02 ? dir : dir.clone().multiplyScalar(-1);
-    this.sun.position.copy(lightDir).multiplyScalar(900);
-    this.sun.target.position.set(0, 0, -80);
+    this.sun.position.copy(lightDir).multiplyScalar(900).add(new THREE.Vector3(-170, 0, 0));
+    this.sun.target.position.set(-170, 0, 0);
     this.sun.target.updateMatrixWorld();
     this.sun.color.copy(dir.y > 0.02 ? k.sun : new THREE.Color(0x9fb4dd));
     this.sun.intensity = dir.y > 0.02 ? k.int : 0.22;

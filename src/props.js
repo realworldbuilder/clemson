@@ -49,9 +49,10 @@ export function scatterTrees(scene, count = 900) {
   let ti = 0, bi = 0, pi = 0, ci = 0, guard = 0;
 
   const site = () => {
-    const r = 120 + Math.pow(Math.random(), 0.6) * 1250;
+    // centered on the middle of the built area (see terrain.heightAt)
+    const r = 120 + Math.pow(Math.random(), 0.6) * 1300;
     const a = Math.random() * Math.PI * 2;
-    return [Math.cos(a) * r, Math.sin(a) * r - 60];
+    return [Math.cos(a) * r - 150, Math.sin(a) * r];
   };
 
   while ((ti < nLeaf || pi < nPine) && guard++ < count * 60) {
@@ -212,7 +213,7 @@ export function lampPosts(scene, routes) {
     d.updateMatrix();
     poles.setMatrixAt(i, d.matrix);
     globes.setMatrixAt(i, d.matrix);
-    d.position.y = y + 0.12;
+    d.position.y = y + 0.24;      // above the satellite tile plane
     d.updateMatrix();
     pools.setMatrixAt(i, d.matrix);
 

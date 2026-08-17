@@ -4,11 +4,14 @@ import { PointerLockControls } from 'three/addons/controls/PointerLockControls.j
 
 import { buildAssets, makeMaterials, tex, PALETTE } from './assets.js';
 import { Sky } from './sky.js';
-import { heightAt, makeGround, makeGrounds, ROAD_LOOP, ROAD_SPUR, WALKS } from './terrain.js';
+import { heightAt, makeGround, makeGrounds, TRAFFIC_LOOP, COLLEGE_SPUR, WALKS } from './terrain.js';
 import * as B from './buildings.js';
-import { memorialStadium, theHill } from './stadium.js';
+import { memorialStadium, theHill, makeHillRunners, makeSmoke, HILL } from './stadium.js';
 import * as P from './props.js';
 import { LANDMARKS, TOUR_ORDER } from './landmarks.js';
+import { GEO } from './geo.js';
+import { ROADS, FILL_SITES } from './geodata.js';
+import { makeSatellite, IMAGERY_CREDIT } from './maptiles.js';
 
 const V2 = (x, y) => new THREE.Vector2(x, y);
 
@@ -62,81 +65,122 @@ function place(group, x, z, rotY = 0, key = null) {
   return group;
 }
 
-/* --- academic core ------------------------------------------------------ */
-const tillman = place(B.tillmanHall(mats), 0, -10);
-P.reserve(0, -10, 62, 26); solid(0, -10, 58, 16);
+/* --- academic core, on its real footprint ------------------------------- */
+/* Every position comes from geo.js — the surveyed OSM location — so the
+   model lines up with the satellite imagery underneath it. */
+const G = GEO;
+const tillman = place(B.tillmanHall(mats), G.tillman.x, G.tillman.z, Math.PI); // tower faces Bowman
+P.reserve(G.tillman.x, G.tillman.z, 58, 24); solid(G.tillman.x, G.tillman.z, 55, 16);
 
-place(B.sikesHall(mats), -215, 40, 0.18);           P.reserve(-215, 40, 32, 20); solid(-215, 40, 27, 13);
-place(B.cooperLibrary(mats), 240, -80);             P.reserve(240, -80, 46, 36); solid(240, -80, 40, 30);
-place(B.innovationCenter(mats), 150, -180, -0.25);  P.reserve(150, -180, 32, 22); solid(150, -180, 29, 19);
-place(B.studentCenter(mats), -160, 215, 0.1);       P.reserve(-160, 215, 40, 34); solid(-160, 215, 33, 21);
-place(B.littlejohn(mats), -330, -60);               P.reserve(-330, -60, 68, 68); solid(-330, -60, 60, 60);
-place(B.fortHill(mats), 330, 150, -0.35);           P.reserve(330, 150, 30, 26); solid(330, 150, 21, 14);
-place(B.amphitheater(mats), -150, 120, Math.PI);    P.reserve(-150, 120, 60, 60);
-const carillonG = place(B.carillon(mats), 178, 205);P.reserve(178, 205, 10, 10); solid(178, 205, 5, 5);
+place(B.sikesHall(mats), G.sikes.x, G.sikes.z, -2.5);
+P.reserve(G.sikes.x, G.sikes.z, 32, 22); solid(G.sikes.x, G.sikes.z, 26, 14);
 
-/* --- fill: halls, labs and residence blocks ----------------------------- */
-const FILL = [
-  [-120, -105, 62, 30, 4, { }],
-  [ -30, -140, 52, 28, 3, { gable: true }],
-  [  70, -125, 58, 30, 4, { }],
-  [ 160,  -60, 46, 30, 3, { pale: true }],
-  [-330, -190, 54, 30, 3, { pale: true }],
-  [-290,  175, 56, 28, 4, { redRoof: true }],
-  [ -80,  315, 84, 26, 5, { flat: true, pale: true }],
-  [  70,  330, 74, 26, 5, { flat: true, pale: true }],
-  [ 215,  265, 70, 26, 5, { flat: true, pale: true }],
-  [ 330,  -70, 48, 32, 3, { }],
-  [ 250, -320, 54, 30, 4, { pale: true }],
-  [-270,  120, 58, 30, 3, { }],
-];
-FILL.forEach(([x, z, w, d, f, o]) => {
+place(B.cooperLibrary(mats), G.cooper.x, G.cooper.z, Math.PI);   // entrance to the pond
+P.reserve(G.cooper.x, G.cooper.z, 46, 36); solid(G.cooper.x, G.cooper.z, 40, 30);
+
+place(B.innovationCenter(mats), G.watt.x, G.watt.z, 0.1);
+P.reserve(G.watt.x, G.watt.z, 32, 22); solid(G.watt.x, G.watt.z, 29, 19);
+
+place(B.studentCenter(mats), G.hendrix.x, G.hendrix.z, -Math.PI / 2); // rotunda toward campus
+P.reserve(G.hendrix.x, G.hendrix.z, 40, 36); solid(G.hendrix.x, G.hendrix.z, 24, 33);
+
+place(B.littlejohn(mats), G.littlejohn.x, G.littlejohn.z);
+P.reserve(G.littlejohn.x, G.littlejohn.z, 68, 68); solid(G.littlejohn.x, G.littlejohn.z, 60, 60);
+
+place(B.fortHill(mats), G.forthill.x, G.forthill.z, 2.6);        // portico toward the core
+P.reserve(G.forthill.x, G.forthill.z, 30, 26); solid(G.forthill.x, G.forthill.z, 21, 14);
+
+place(B.amphitheater(mats), G.amphitheater.x, G.amphitheater.z, Math.PI * 0.75);
+P.reserve(G.amphitheater.x, G.amphitheater.z, 48, 48);
+
+const carillonG = place(B.carillon(mats), G.carillon.x, G.carillon.z);
+P.reserve(G.carillon.x, G.carillon.z, 10, 10); solid(G.carillon.x, G.carillon.z, 5, 5);
+
+/* --- fill: real halls at their real sites (see geodata.js) -------------- */
+FILL_SITES.forEach(([x, z, w, d, f, o, rot]) => {
   const g = B.genericHall(mats, w, d, f, o);
-  place(g, x, z, (Math.random() - .5) * 0.5);
+  place(g, x, z, rot);
   P.reserve(x, z, w / 2 + 6, d / 2 + 6);
   solid(x, z, w / 2 + 1, d / 2 + 1);
 });
 
+/* --- downtown: College Avenue & the gameday bars ------------------------ */
+place(B.tigerTownTavern(mats), 26, -357, -Math.PI / 2, 'tigertown');   // facing College Ave
+P.reserve(26, -357, 16, 16); solid(26, -357, 10, 12);
+
+place(B.essoClub(mats), G.esso.x, G.esso.z, 0.15, 'esso');
+P.reserve(G.esso.x, G.esso.z, 20, 16); solid(G.esso.x, G.esso.z, 11, 8);
+
+[ // storefront rows flanking College Ave; the street bends NE past z=-400
+  [25, -315, 4, -Math.PI / 2],
+  [-22, -352, 4, Math.PI / 2],
+  [-6, -432, 4, Math.PI / 2 - 0.4],
+  [58, -468, 3, -Math.PI / 2 - 0.4],
+].forEach(([x, z, shops, rot]) => {
+  place(B.storefrontRow(mats, shops), x, z, rot);
+  P.reserve(x, z, 26, 26); solid(x, z, 8, 24);
+});
+
 /* --- Memorial Stadium & The Hill ---------------------------------------- */
-const STADIUM = new THREE.Vector3(-40, 0, -430);
+const STADIUM = new THREE.Vector3(GEO.stadium.x, 0, GEO.stadium.z);
 const stadium = place(memorialStadium(mats), STADIUM.x, STADIUM.z);
 P.reserve(STADIUM.x, STADIUM.z, 175, 145);
 
 const hill = place(theHill(mats), STADIUM.x + 109, STADIUM.z, Math.PI / 2);
 solid(STADIUM.x, STADIUM.z, 134, 110);          // the stadium's outer wall
-const ROCK = new THREE.Vector3(STADIUM.x + 109 + 26, 22, STADIUM.z);
 P.reserve(STADIUM.x + 109, STADIUM.z, 40, 60);
 
+const runners = makeHillRunners();
+hill.add(runners.group);
+hill.updateMatrixWorld(true);
+const muzzleWorld = hill.localToWorld(hill.userData.muzzle.clone());
+const smoke = makeSmoke(scene);
+const hillFanU = hill.userData.fanUniforms;
+
 /* --- landscape & life --------------------------------------------------- */
-P.reserve(0, 120, 118, 88);        // keep Bowman Field open
-P.reserve(240, 40, 98, 58);        // reflection pond and its terrace
-P.reserve(0, 34, 62, 20);          // plaza
+P.reserve(G.bowman.x, G.bowman.z, 124, 90);      // keep Bowman Field open
+P.reserve(G.pond.x, G.pond.z, 46, 74);           // reflection pond and its terrace
+P.reserve(0, -32, 54, 18);                       // plaza in front of Tillman
+
+// keep the tree scatter off the real streets
+function reserveRoad(pts) {
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [ax, az] = pts[i], [bx, bz] = pts[i + 1];
+    const len = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(len / 24));
+    for (let k = 0; k <= n; k++) {
+      const t = k / n;
+      P.reserve(ax + (bx - ax) * t, az + (bz - az) * t, 14, 14);
+    }
+  }
+}
+ROADS.forEach(r => reserveRoad(r.pts));
+reserveRoad(TRAFFIC_LOOP);
 
 const walkRoutes = WALKS.map(w => w.map(([x, z]) => V2(x, z)));
 P.scatterTrees(scene, 1000);
 const lamps = P.lampPosts(scene, walkRoutes);
 P.benches(scene, [
-  [-26, 44, 0], [26, 44, 0], [-26, 96, 0.3], [26, 96, -0.3],
-  [168, 82, 0], [212, 82, 0], [268, 82, 0], [312, 82, 0],
-  [168, -2, Math.PI], [222, -2, Math.PI], [278, -2, Math.PI],
-  [-60, 150, 1.2], [60, 150, -1.2], [170, 190, 0.6],
+  [-20, -48, Math.PI], [20, -48, Math.PI], [-30, -14, 0], [30, -14, 0],
+  [76, 250, 0], [136, 250, 0], [76, 340, 0.3], [136, 340, -0.3],
+  [40, -20, 0.4], [150, -60, -0.4],
+  [204, 70, Math.PI], [147, 52, 0], [90, 120, 1.2], [-100, 200, 2.2],
 ]);
 P.hedges(scene, [
-  [-19, 9, 18, 0], [19, 9, 18, 0],                          // between Tillman's tower and its wings
-  [240, -46, 76, 0],                                        // library forecourt
-  [240, 100, 130, 0],                                       // north edge of the pond terrace
-  [-215, 56, 40, 0],                                        // Sikes
-  [-200, 240, 30, 0], [-120, 240, 30, 0],                   // either side of the Hendrix rotunda
-  [330, 180, 40, 0],                                        // Fort Hill lawn
-  [178, 192, 18, 0],                                        // carillon garden
+  [-19, -16, 18, 0], [19, -16, 18, 0],                      // Tillman's front walks
+  [109, 352, 60, 0],                                        // library forecourt
+  [106, 232, 40, 0],                                        // head of the pond terrace
+  [221, 72, 34, -0.6],                                      // Sikes
+  [451, 447, 26, 0],                                        // Hendrix rotunda
+  [-133, 258, 30, 0.4],                                     // Fort Hill lawn
+  [147, 56, 16, 0],                                         // carillon garden
 ]);
-const flagMat = P.flagpole(scene, -44, 44, 30);
+const flagMat = P.flagpole(scene, -34, -42, 30);
 const crowdWalkers = P.students(scene, walkRoutes, 140);
 
-const roadLoop = ROAD_LOOP.map(([x, z]) => V2(x, z));
+const roadLoop = TRAFFIC_LOOP.map(([x, z]) => V2(x, z));
 const cars = P.traffic(scene, roadLoop, 18);
-const shuttle = P.traffic(scene, ROAD_SPUR.map(([x, z]) => V2(x, z)), 4);
-const balloons = P.balloonRelease(scene, new THREE.Vector3(STADIUM.x, 30, STADIUM.z), 900);
+const shuttle = P.traffic(scene, COLLEGE_SPUR.map(([x, z]) => V2(x, z)), 4);
+const balloons = P.balloonRelease(scene, new THREE.Vector3(STADIUM.x + 132, 26, STADIUM.z), 900);
 
 /* Landmarks that are ground features rather than buildings. */
 function proxy(key, x, z, w, h, d, y = 0) {
@@ -147,9 +191,9 @@ function proxy(key, x, z, w, h, d, y = 0) {
   scene.add(m); pickables.push(m);
   return m;
 }
-proxy('bowman', 0, 120, 220, 2, 160);
-proxy('pond', 240, 40, 150, 3, 74);
-proxy('paw', 0, 34, 26, 2, 26);
+proxy('bowman', G.bowman.x, G.bowman.z, 240, 2, 165);
+proxy('pond', G.pond.x, G.pond.z, 60, 3, 120);
+proxy('paw', 0, -32, 24, 2, 24);
 
 /* Collect every material that should glow after dark. */
 const litMaterials = [];
@@ -211,27 +255,138 @@ function flyTo(key) {
 }
 const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 
-/* Scripted run down The Hill. */
-let hillRun = null;
+/* ------------------------------------------ Run Down The Hill (cinematic) */
+/* A ~22 second scripted sequence: flyover of the valley, close-up on the
+   rock, cannon fire, and the camera dropping in beside the squad as it pours
+   down the bank. Camera runs on Catmull-Rom splines through timed keys. */
+
+/* Keys are offsets from the stadium's center, so the sequence rides along
+   wherever the stadium is sited. */
+const cineKeys = rows => rows.map(([t, dx, y, dz]) =>
+  ({ t, v: new THREE.Vector3(STADIUM.x + dx, y, STADIUM.z + dz) }));
+const CINE_DUR = 22;
+const CINE_POS = cineKeys([
+  [0,    350, 185,  335],
+  [3,    110, 125,  205],
+  [6,   -155,  90, -125],
+  [9,     85,  42, -135],
+  [11,   153,  29,  -17],
+  [13.2, 147,  28,   14],
+  [14.6, 153,  31,  -12],   // the cannon has fired; hold on the gate
+  [16,   128,  22,  -14],   // drop in beside the pack
+  [17.5, 103,  12,  -12],
+  [18.8,  74,   4,  -12],   // field level, squad charging past
+  [20.3, 105,  55,   90],   // rise away east of the south light mast
+  [22,    10, 100,  210],
+]);
+const CINE_LOOK = cineKeys([
+  [0,     80, 30,   0],
+  [3,      0, 15,   0],
+  [6,      0, 18,   0],
+  [9,    132, 24,  -3],
+  [11,   135, 26,   0],
+  [13.2, 135, 26,   0],
+  [14.6, 133, 23,   0],     // stay on the squad at the rock…
+  [16,   116, 13,   0],     // …and ride down just ahead of the leaders
+  [17.5,  93,  6,   0],
+  [18.8,  88,  8,   0],     // look back up at the pack, hill behind
+  [20.3,  55,  8,   0],
+  [22,     0, 12,   0],
+]);
+
+function fireCannon() {
+  smoke.fire(muzzleWorld);
+  runners.start();
+  balloons.fire();
+  waveUntil = 13;
+}
+const CINE_EVENTS = [
+  { t: 0.3,  banner: true, fx: () => say('DEATH VALLEY', 2600) },
+  { t: 6.3,  banner: true, fx: () => say('THE MOST EXCITING 25 SECONDS', 3000) },
+  { t: 11.4, banner: true, fx: () => say('RUB THE ROCK', 2400) },
+  { t: 14.2, fx: fireCannon },
+  { t: 18.9, banner: true, fx: () => say('GO TIGERS!', 3000) },
+];
+
+/* Catmull-Rom through the keyframes, non-uniform times. */
+const crAxis = (p0, p1, p2, p3, u, u2, u3) =>
+  0.5 * ((2 * p1) + (-p0 + p2) * u + (2 * p0 - 5 * p1 + 4 * p2 - p3) * u2 + (-p0 + 3 * p1 - 3 * p2 + p3) * u3);
+function crSample(keys, t, out) {
+  let k = 0;
+  while (k < keys.length - 2 && keys[k + 1].t < t) k++;
+  const a = keys[k], b = keys[k + 1];
+  const u = THREE.MathUtils.clamp((t - a.t) / (b.t - a.t), 0, 1);
+  const u2 = u * u, u3 = u2 * u;
+  const p0 = keys[Math.max(k - 1, 0)].v, p1 = a.v, p2 = b.v,
+        p3 = keys[Math.min(k + 2, keys.length - 1)].v;
+  out.set(
+    crAxis(p0.x, p1.x, p2.x, p3.x, u, u2, u3),
+    crAxis(p0.y, p1.y, p2.y, p3.y, u, u2, u3),
+    crAxis(p0.z, p1.z, p2.z, p3.z, u, u2, u3)
+  );
+  return out;
+}
+
+let cine = null;
+let cineEndedAt = 0;
+const cinePos = new THREE.Vector3(), cineLook = new THREE.Vector3();
+
 function runTheHill() {
+  if (cine) return;
   setMode('orbit');
-  const s = STADIUM;
-  hillRun = {
-    t: 0, dur: 12,
-    keys: [
-      { t: 0.00, p: new THREE.Vector3(ROCK.x + 26, ROCK.y + 16, ROCK.z + 22), l: ROCK.clone() },
-      { t: 0.16, p: new THREE.Vector3(ROCK.x + 5, ROCK.y + 3.2, ROCK.z), l: new THREE.Vector3(s.x + 20, 10, s.z) },
-      { t: 0.34, p: new THREE.Vector3(ROCK.x - 26, 12, ROCK.z), l: new THREE.Vector3(s.x, 6, s.z) },
-      { t: 0.52, p: new THREE.Vector3(s.x + 46, 3.2, s.z), l: new THREE.Vector3(s.x - 20, 4, s.z) },
-      { t: 0.70, p: new THREE.Vector3(s.x, 2.6, s.z), l: new THREE.Vector3(s.x - 40, 14, s.z + 30) },
-      { t: 0.86, p: new THREE.Vector3(s.x - 10, 20, s.z + 20), l: new THREE.Vector3(s.x, 26, s.z - 40) },
-      { t: 1.00, p: new THREE.Vector3(s.x + 30, 96, s.z + 210), l: new THREE.Vector3(s.x, 14, s.z) },
-    ],
-    firedRock: false, firedBalloons: false,
-  };
-  say('The Most Exciting 25 Seconds', 3200);
-  showCard('rock');
-  waveUntil = 14;
+  flight = null;
+  card.classList.remove('show');
+  runners.gather();
+  document.body.classList.add('cine');
+  orbit.enabled = false;
+  cine = { t: 0, fired: new Set() };
+}
+
+function stepCine(dt) {
+  cine.t += dt;
+  const u = Math.min(cine.t, CINE_DUR);
+  for (const e of CINE_EVENTS) {
+    if (u >= e.t && !cine.fired.has(e)) { cine.fired.add(e); e.fx(); }
+  }
+  crSample(CINE_POS, u, cinePos);
+  crSample(CINE_LOOK, u, cineLook);
+
+  // FOV kick and shake through the sprint
+  const kick = THREE.MathUtils.smoothstep(u, 14.8, 16)
+             * (1 - THREE.MathUtils.smoothstep(u, 18.4, 19.8));
+  camera.fov = 52 + 15 * kick;
+  camera.updateProjectionMatrix();
+  if (kick > 0.05) {
+    const a = 0.28 * kick;
+    cinePos.x += (Math.random() - .5) * a;
+    cinePos.y += (Math.random() - .5) * a * 0.6;
+    cinePos.z += (Math.random() - .5) * a;
+  }
+
+  camera.position.copy(cinePos);
+  camera.lookAt(cineLook);
+  orbit.target.copy(cineLook);
+  if (cine.t >= CINE_DUR) endCine();
+}
+
+function endCine(skipped = false) {
+  if (!cine) return;
+  if (skipped) {
+    for (const e of CINE_EVENTS) {
+      if (!cine.fired.has(e) && !e.banner) e.fx();
+    }
+    crSample(CINE_POS, CINE_DUR, camera.position);
+    crSample(CINE_LOOK, CINE_DUR, orbit.target);
+    banner.classList.remove('show');
+    bannerTimer = 0;
+  }
+  camera.fov = 52;
+  camera.updateProjectionMatrix();
+  document.body.classList.remove('cine');
+  orbit.enabled = true;
+  cine = null;
+  cineEndedAt = simTime;
+  showCard('hill');
 }
 
 $('btn-hill').onclick = runTheHill;
@@ -307,6 +462,7 @@ let downAt = null;
 
 renderer.domElement.addEventListener('pointerdown', e => { downAt = [e.clientX, e.clientY]; });
 renderer.domElement.addEventListener('pointerup', e => {
+  if (cine) { if (cine.t > 1.2) endCine(true); downAt = null; return; }
   if (!downAt) return;
   const moved = Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]);
   downAt = null;
@@ -373,14 +529,31 @@ $('btn-crowd').onclick = () => { waveUntil = 10; say('Go Tigers', 1600); balloon
 
 applyTime(14);
 
+/* -------------------------------------------------------- satellite ground */
+const satellite = makeSatellite(scene);
+const credit = $('credit');
+if (credit) credit.textContent = IMAGERY_CREDIT + ' · Map data © OpenStreetMap';
+
+function setSatellite(v) {
+  satellite.setVisible(v);
+  // the photo already contains the real pavement; swap the stylized version out
+  grounds.traverse(o => { if (o.userData.stylized) o.visible = !v; });
+  $('btn-sat').classList.toggle('on', v);
+  if (credit) credit.style.display = v ? 'block' : 'none';
+}
+$('btn-sat').onclick = () => setSatellite(!satellite.group.visible);
+setSatellite(true);                       // realistic by default
+
 /* ----------------------------------------------------------------- loop */
 const clock = new THREE.Clock();
 let started = false;
+let simTime = 0;
 
-function tick() {
-  requestAnimationFrame(tick);
-  const dt = Math.min(clock.getDelta(), 0.05);
-  const t = clock.elapsedTime;
+/* One step of the simulation, separate from rendering so the cinematic can
+   be scrubbed deterministically from the console. */
+function advance(dt) {
+  simTime += dt;
+  const t = simTime;
 
   if (autoCycle) {
     const h = (+timeInput.value + dt * 0.55) % 24;
@@ -397,22 +570,10 @@ function tick() {
     if (flight.t >= 1) flight = null;
   }
 
-  if (hillRun) {
-    hillRun.t += dt / hillRun.dur;
-    const u = Math.min(hillRun.t, 1);
-    const ks = hillRun.keys;
-    let i = 0; while (i < ks.length - 2 && ks[i + 1].t < u) i++;
-    const a = ks[i], b = ks[i + 1];
-    const f = ease(THREE.MathUtils.clamp((u - a.t) / (b.t - a.t), 0, 1));
-    camera.position.lerpVectors(a.p, b.p, f);
-    orbit.target.lerpVectors(a.l, b.l, f);
-    if (!hillRun.firedRock && u > 0.14) { hillRun.firedRock = true; say('Rub the rock', 1800); }
-    if (!hillRun.firedBalloons && u > 0.30) { hillRun.firedBalloons = true; balloons.fire(); }
-    if (u >= 1) hillRun = null;
-  }
+  if (cine) stepCine(dt);
 
   if (mode === 'walk') walkStep(dt);
-  else orbit.update();
+  else if (!cine) orbit.update();
 
   // living details
   sky.update(t);
@@ -422,11 +583,17 @@ function tick() {
   cars.update(dt);
   shuttle.update(dt);
   balloons.update(dt, t);
+  smoke.update(dt);
+  runners.update(dt, t);
+  // the squad clears the field a while after the show ends
+  if (!cine && runners.active && cineEndedAt && t - cineEndedAt > 14) runners.hide();
 
   crowdUniforms.uTime.value = t;
+  hillFanU.uTime.value = t;
   const wantWave = waveUntil > 0 ? 1 : 0;
   waveUntil = Math.max(0, waveUntil - dt);
   crowdUniforms.uWave.value += (wantWave - crowdUniforms.uWave.value) * Math.min(1, dt * 3);
+  hillFanU.uWave.value = crowdUniforms.uWave.value;
 
   // carillon bell sway
   const bell = carillonG.userData.bell;
@@ -442,7 +609,11 @@ function tick() {
     bannerTimer -= dt;
     if (bannerTimer <= 0) banner.classList.remove('show');
   }
+}
 
+function tick() {
+  requestAnimationFrame(tick);
+  advance(Math.min(clock.getDelta(), 0.05));
   renderer.render(scene, camera);
 
   if (!started) {
@@ -463,6 +634,7 @@ addEventListener('resize', () => {
 });
 
 addEventListener('keydown', e => {
+  if (e.code === 'Escape' && cine) endCine(true);
   if (e.code === 'KeyH') runTheHill();
   if (e.code === 'KeyB') balloons.fire();
 });
@@ -470,6 +642,15 @@ addEventListener('keydown', e => {
 // Handy for debugging from the console.
 window.clemson = {
   scene, camera, renderer, orbit, flyTo, showCard, runTheHill, balloons, sky, applyTime,
-  stop() { flight = null; hillRun = null; },
+  satellite, setSatellite, advance, LANDMARKS,
+  stop() { flight = null; if (cine) endCine(true); },
   collide, solids,
+  /** Scrub the cinematic to time u (seconds) and render — debug/screenshot aid. */
+  cineSeek(u) {
+    if (!cine) runTheHill();
+    let guard = 0;
+    while (cine && cine.t < u && guard++ < 5000) advance(1 / 30);
+    renderer.render(scene, camera);
+    return cine ? cine.t : 'ended';
+  },
 };
